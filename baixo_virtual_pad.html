@@ -1,0 +1,273 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Baixo Virtual - Pad Contínuo</title>
+
+<style>
+body{
+margin:0;
+background:#0b0b0b;
+color:white;
+font-family:Arial, Helvetica, sans-serif;
+display:flex;
+justify-content:center;
+align-items:center;
+min-height:100vh;
+}
+
+.container{
+background:#1a1a1a;
+padding:28px;
+border-radius:14px;
+width:640px;
+box-shadow:0 0 30px rgba(0,0,0,0.7);
+}
+
+h1{
+text-align:center;
+margin-top:0;
+}
+
+.keyboard{
+display:grid;
+grid-template-columns:repeat(6,1fr);
+gap:10px;
+margin-top:20px;
+}
+
+.key{
+padding:14px;
+background:#2c2c2c;
+border:none;
+border-radius:8px;
+font-size:15px;
+cursor:pointer;
+color:white;
+}
+
+.key:hover{
+background:#444;
+}
+
+.controls{
+margin-top:20px;
+}
+
+label{
+font-size:14px;
+}
+
+input[type=range]{
+width:100%;
+}
+
+select{
+width:100%;
+padding:8px;
+margin-top:5px;
+border-radius:6px;
+border:none;
+}
+
+.stop{
+margin-top:12px;
+padding:12px;
+width:100%;
+border:none;
+border-radius:8px;
+font-size:16px;
+cursor:pointer;
+background:#8b0000;
+color:white;
+}
+
+.stop:hover{
+background:#b30000;
+}
+
+.footer{
+text-align:center;
+margin-top:14px;
+font-size:12px;
+opacity:0.6;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>🎸 Baixo Virtual</h1>
+
+<div class="keyboard">
+
+<button class="key" onclick="play('C')">C</button>
+<button class="key" onclick="play('C#')">C#</button>
+<button class="key" onclick="play('D')">D</button>
+<button class="key" onclick="play('D#')">D#</button>
+<button class="key" onclick="play('E')">E</button>
+<button class="key" onclick="play('F')">F</button>
+
+<button class="key" onclick="play('F#')">F#</button>
+<button class="key" onclick="play('G')">G</button>
+<button class="key" onclick="play('G#')">G#</button>
+<button class="key" onclick="play('A')">A</button>
+<button class="key" onclick="play('A#')">A#</button>
+<button class="key" onclick="play('B')">B</button>
+
+</div>
+
+<div class="controls">
+
+<label>Volume</label>
+<input id="volume" type="range" min="0" max="1" step="0.01" value="0.5">
+
+<label>Tipo de som</label>
+<select id="wave">
+<option value="sine">Sub Bass</option>
+<option value="triangle">Soft Bass</option>
+<option value="sawtooth">Analog Bass</option>
+<option value="square">Square Bass</option>
+</select>
+
+<label>Oitava</label>
+<input id="octave" type="range" min="-2" max="2" step="1" value="0">
+
+<label>Modo Baixo</label>
+<select id="mode">
+<option value="root">Nota única</option>
+<option value="fifth">Root + Quinta</option>
+</select>
+
+<label>BPM (pulso opcional)</label>
+<input id="bpm" type="range" min="40" max="160" value="80">
+
+</div>
+
+<button class="stop" onclick="stop()">Parar Som</button>
+
+<div class="footer">
+Pad contínuo para substituir contrabaixo
+</div>
+
+</div>
+
+<script>
+
+let ctx
+let osc1
+let osc2
+let gain
+let pulseInterval
+
+const notes={
+"C":32.70,
+"C#":34.65,
+"D":36.71,
+"D#":38.89,
+"E":41.20,
+"F":43.65,
+"F#":46.25,
+"G":49.00,
+"G#":51.91,
+"A":55.00,
+"A#":58.27,
+"B":61.74
+}
+
+function play(note){
+
+const freq=notes[note]
+
+const volume=document.getElementById("volume").value
+const wave=document.getElementById("wave").value
+const octave=parseInt(document.getElementById("octave").value)
+const mode=document.getElementById("mode").value
+const bpm=document.getElementById("bpm").value
+
+let f=freq*Math.pow(2,octave)
+
+if(!ctx){
+ctx=new (window.AudioContext||window.webkitAudioContext)()
+}
+
+stopOsc()
+
+osc1=ctx.createOscillator()
+gain=ctx.createGain()
+
+osc1.type=wave
+osc1.frequency.value=f
+
+osc1.connect(gain)
+
+if(mode==="fifth"){
+osc2=ctx.createOscillator()
+osc2.type=wave
+osc2.frequency.value=f*1.5
+osc2.connect(gain)
+osc2.start()
+}
+
+gain.gain.value=volume
+
+gain.connect(ctx.destination)
+
+osc1.start()
+
+applyPulse(bpm)
+
+}
+
+function applyPulse(bpm){
+
+clearInterval(pulseInterval)
+
+const beat=60000/bpm
+
+pulseInterval=setInterval(()=>{
+
+if(!gain) return
+
+gain.gain.setTargetAtTime(0.1,ctx.currentTime,0.05)
+
+setTimeout(()=>{
+gain.gain.setTargetAtTime(document.getElementById("volume").value,ctx.currentTime,0.05)
+},80)
+
+},beat)
+
+}
+
+function stopOsc(){
+
+if(osc1){
+osc1.stop()
+osc1=null
+}
+
+if(osc2){
+osc2.stop()
+osc2=null
+}
+
+clearInterval(pulseInterval)
+
+}
+
+function stop(){
+stopOsc()
+}
+
+document.getElementById("volume").oninput=function(){
+if(gain) gain.gain.value=this.value
+}
+
+</script>
+
+</body>
+</html>
